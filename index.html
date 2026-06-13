@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyline Weather</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <i class="fa-solid fa-wind"></i>
+        <span>SKYLINE</span>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" title="Toggle sidebar">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+
+    <div class="search-wrapper">
+      <i class="fa-solid fa-magnifying-glass search-icon"></i>
+      <input type="text" id="cityInput" class="search-input" placeholder="Search city…" autocomplete="off" />
+      <button class="search-btn" id="searchBtn"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+
+    <div class="section-label">Saved</div>
+    <ul class="saved-locations" id="savedLocations"></ul>
+    <button class="save-location-btn" id="saveLocationBtn">
+      <i class="fa-solid fa-bookmark"></i> Save current city
+    </button>
+
+    <div class="section-label" style="margin-top:1rem;">Units</div>
+    <div class="units-toggle">
+      <button class="unit-btn active" id="btnCelsius">°C</button>
+      <button class="unit-btn" id="btnFahrenheit">°F</button>
+    </div>
+
+    <button class="locate-btn" id="locateBtn" style="margin-top:1rem;">
+      <i class="fa-solid fa-location-crosshairs"></i>
+      <span>Use my location</span>
+    </button>
+    <div class="sidebar-footer">
+      <a href="#" class="sidebar-footer-link" id="lnkSettings"><i class="fa-solid fa-gear"></i> <span>Settings</span></a>
+      <a href="#" class="sidebar-footer-link" id="lnkHelp"><i class="fa-solid fa-circle-question"></i> <span>Help & Feedback</span></a>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <main class="main-content" id="mainContent">
+
+    <!-- Top bar — small elegant clock -->
+    <header class="topbar">
+      <button class="refresh-btn mobile-menu-btn" id="mobileMenuBtn" title="Open menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="live-clock" id="liveClock">--:--:--</div>
+      <div class="live-date" id="liveDate">---</div>
+      <div class="refresh-info">
+        <span id="lastUpdated"></span>
+        <button class="refresh-btn map-toggle-btn" id="mapToggleBtn" title="Toggle map">
+          <i class="fa-solid fa-map-location-dot"></i>
+        </button>
+        <button class="refresh-btn" id="refreshBtn" title="Refresh">
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- States -->
+    <div class="state-overlay" id="loadingOverlay">
+      <div class="spinner"></div>
+      <p>Fetching weather data…</p>
+    </div>
+    <div class="state-overlay hidden" id="errorOverlay">
+      <i class="fa-solid fa-triangle-exclamation" style="font-size:1.8rem;color:var(--accent-red);opacity:0.7;"></i>
+      <p id="errorMsg">Something went wrong.</p>
+      <button class="retry-btn" id="retryBtn">Try again</button>
+    </div>
+
+    <!-- ===== WEATHER CONTENT ===== -->
+    <div class="weather-content hidden" id="weatherContent">
+      <div class="dashboard-grid">
+        <!-- Left Column: Hero, Primary Stats, Forecasts -->
+        <div class="dashboard-col-left">
+          <!-- Hero Card -->
+          <section class="hero-card">
+            <div class="hero-left">
+              <div class="city-name" id="cityName">—</div>
+              <div class="weather-description" id="weatherDesc">—</div>
+              <div class="hero-temp-row">
+                <div class="hero-temp" id="heroTemp">—</div>
+                <div class="feels-like">Feels like <span id="feelsLike">—</span></div>
+              </div>
+              <div class="hi-lo">
+                <span><i class="fa-solid fa-arrow-up hi"></i> <span id="tempHigh">—</span></span>
+                <span><i class="fa-solid fa-arrow-down lo"></i> <span id="tempLow">—</span></span>
+              </div>
+              <div class="hero-sun-row">
+                <div class="hero-sun-item">
+                  <i class="fa-solid fa-sun icon-sun"></i>
+                  <div class="hero-sun-labels">
+                    <span class="hero-sun-title">RISE</span>
+                    <span class="hero-sun-time" id="sunrise">—</span>
+                  </div>
+                </div>
+                <div class="hero-sun-divider"></div>
+                <div class="hero-sun-item">
+                  <i class="fa-solid fa-moon icon-moon"></i>
+                  <div class="hero-sun-labels">
+                    <span class="hero-sun-title">SET</span>
+                    <span class="hero-sun-time" id="sunset">—</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-right">
+              <div class="weather-icon-wrap">
+                <i class="fa-solid fa-sun weather-main-icon" id="weatherIcon"></i>
+              </div>
+            </div>
+          </section>
+
+          <!-- Stats Row (Humidity, Wind, Pressure) -->
+          <section class="stats-row">
+            <!-- Humidity Card -->
+            <div class="stat-card" id="cardHumidity">
+              <div class="stat-card-header">
+                <i class="fa-solid fa-droplet stat-icon icon-humidity"></i>
+                <span class="stat-label">HUMIDITY</span>
+              </div>
+              <div class="stat-card-body">
+                <div class="stat-value" id="humidity">—</div>
+                <div class="stat-subtext" id="humidityDesc">Moderate</div>
+              </div>
+              <div class="stat-sparkline-wrap">
+                <svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="gradHumidity" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--accent-soft)" stop-opacity="0.3"></stop>
+                      <stop offset="100%" stop-color="var(--accent-soft)" stop-opacity="0.0"></stop>
+                    </linearGradient>
+                  </defs>
+                  <path class="sparkline-bg" d=""></path>
+                  <path class="sparkline-line" d="" stroke="var(--accent-soft)" stroke-width="2" fill="none"></path>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Wind Card -->
+            <div class="stat-card" id="cardWind">
+              <div class="stat-card-header">
+                <i class="fa-solid fa-wind stat-icon icon-wind"></i>
+                <span class="stat-label">WIND</span>
+              </div>
+              <div class="stat-card-body">
+                <div class="stat-value" id="windSpeed">—</div>
+                <div class="stat-subtext" id="windDir">—</div>
+              </div>
+              <div class="stat-sparkline-wrap">
+                <svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="gradWind" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.3"></stop>
+                      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0"></stop>
+                    </linearGradient>
+                  </defs>
+                  <path class="sparkline-bg" d=""></path>
+                  <path class="sparkline-line" d="" stroke="var(--accent)" stroke-width="2" fill="none"></path>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Pressure Card -->
+            <div class="stat-card" id="cardPressure">
+              <div class="stat-card-header">
+                <i class="fa-solid fa-gauge-simple-high stat-icon icon-pressure"></i>
+                <span class="stat-label">PRESSURE</span>
+              </div>
+              <div class="stat-card-body">
+                <div class="stat-value" id="pressure">—</div>
+                <div class="stat-subtext" id="pressureDesc">Stable</div>
+              </div>
+              <div class="stat-sparkline-wrap">
+                <svg class="sparkline" viewBox="0 0 100 30" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="gradPressure" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--accent-green)" stop-opacity="0.3"></stop>
+                      <stop offset="100%" stop-color="var(--accent-green)" stop-opacity="0.0"></stop>
+                    </linearGradient>
+                  </defs>
+                  <path class="sparkline-bg" d=""></path>
+                  <path class="sparkline-line" d="" stroke="var(--accent-green)" stroke-width="2" fill="none"></path>
+                </svg>
+              </div>
+            </div>
+          </section>
+
+          <!-- Forecast Card (Tabbed Hourly & Daily) -->
+          <section class="forecast-section-card">
+            <div class="forecast-header">
+              <div class="forecast-tabs">
+                <button class="forecast-tab active" id="tabHourly" data-tab="hourly">HOURLY FORECAST</button>
+                <button class="forecast-tab" id="tabDaily" data-tab="daily">5-DAY FORECAST</button>
+              </div>
+              <span class="forecast-header-link" id="forecastToggleBtn">VIEW FULL FORECAST</span>
+            </div>
+            
+            <!-- Hourly Scroll Panel -->
+            <div class="forecast-tab-content active" id="contentHourly">
+              <div class="hourly-scroll">
+                <div class="hourly-cards" id="hourlyCards"></div>
+              </div>
+            </div>
+
+            <!-- 5-Day List Panel -->
+            <div class="forecast-tab-content" id="contentDaily">
+              <div class="forecast-cards" id="forecastCards"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Radar, Air Quality, Secondary Details -->
+        <div class="dashboard-col-right">
+          <!-- Weather Radar Card -->
+          <section class="radar-card">
+            <div class="radar-header">
+              <span class="radar-title">Weather Radar</span>
+              <div class="radar-layer-select-wrap">
+                <select id="radarLayerSelect" class="radar-layer-select">
+                  <option value="heat">Precipitation</option>
+                  <option value="satellite">Satellite</option>
+                  <option value="street">Street Map</option>
+                </select>
+                <i class="fa-solid fa-chevron-down select-chevron"></i>
+              </div>
+            </div>
+            <div class="radar-map-wrapper">
+              <div id="mapContainer"></div>
+              <div class="radar-legend">
+                <span class="radar-legend-label">Heavy</span>
+                <div class="radar-legend-bar"></div>
+                <span class="radar-legend-label">Light</span>
+              </div>
+            </div>
+            <div class="radar-timeline">
+              <button class="radar-play-btn" id="radarPlayBtn" title="Play animation">
+                <i class="fa-solid fa-play"></i>
+              </button>
+              <input type="range" id="radarTimelineSlider" class="radar-slider" min="0" max="100" value="70" />
+              <span class="radar-time-label" id="radarTimeLabel">7:50 am</span>
+            </div>
+          </section>
+
+          <!-- Air Quality Card -->
+          <section class="aqi-card-premium">
+            <span class="aqi-title">AIR QUALITY</span>
+            <div class="aqi-card-content">
+              <div class="aqi-gauge-wrap">
+                <svg class="aqi-gauge-svg" viewBox="0 0 100 100">
+                  <circle class="aqi-gauge-bg" cx="50" cy="50" r="40"></circle>
+                  <circle class="aqi-gauge-fill" id="aqiGaugeFill" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                </svg>
+                <div class="aqi-gauge-text-wrap">
+                  <span class="aqi-gauge-value" id="aqiValue">—</span>
+                  <span class="aqi-gauge-label" id="aqiLabel">—</span>
+                </div>
+              </div>
+              <div class="aqi-info-text-wrap">
+                <div class="aqi-info-header">
+                  <i class="fa-solid fa-leaf aqi-leaf-icon"></i>
+                  <span class="aqi-info-status" id="aqiStatusText">Air Quality</span>
+                </div>
+                <p class="aqi-info-desc" id="aqiDescText">No air quality data loaded.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Weather Details Card (Grid for Visibility, Cloud, Rain, UV, Moon) -->
+          <section class="details-card">
+            <span class="details-title">WEATHER DETAILS</span>
+            <div class="details-grid">
+              <div class="detail-item">
+                <i class="fa-solid fa-eye detail-icon icon-cyan"></i>
+                <div class="detail-texts">
+                  <span class="detail-label">VISIBILITY</span>
+                  <span class="detail-value" id="visibility">—</span>
+                </div>
+              </div>
+              <div class="detail-item">
+                <i class="fa-solid fa-cloud detail-icon icon-muted"></i>
+                <div class="detail-texts">
+                  <span class="detail-label">CLOUD COVER</span>
+                  <span class="detail-value" id="cloudCover">—</span>
+                </div>
+              </div>
+              <div class="detail-item">
+                <i class="fa-solid fa-umbrella detail-icon icon-blue"></i>
+                <div class="detail-texts">
+                  <span class="detail-label">RAIN (1H)</span>
+                  <span class="detail-value" id="rain1h">—</span>
+                </div>
+              </div>
+              <div class="detail-item">
+                <i class="fa-solid fa-sun detail-icon icon-amber"></i>
+                <div class="detail-texts">
+                  <span class="detail-label">UV INDEX</span>
+                  <span class="detail-value" id="uvIndex">—</span>
+                  <span class="detail-sub" id="uvLabel">—</span>
+                </div>
+              </div>
+              <div class="detail-item" style="grid-column: span 2;">
+                <span class="detail-moon-icon" id="moonIcon">🌑</span>
+                <div class="detail-texts" style="margin-left: 0.5rem;">
+                  <span class="detail-label">MOON PHASE</span>
+                  <span class="detail-value" id="moonLabel">—</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div><!-- /weather-content -->
+  </main>
+
+<script src="app.js"></script>
+</body>
+</html>
